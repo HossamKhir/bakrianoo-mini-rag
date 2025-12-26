@@ -130,36 +130,56 @@ class QdrantDBProvider(VectorDBInterface):
         metadata = metadata or [None] * total_records
         recordids = recordids or [None] * total_records
         # inserted_ids = []
+        # Pass raw arrays directly; Qdrant handles chunking and schema mapping safely in local mode.
+        try:
+            self.client.upload_collection(
+                collection_name=collection_name,
+                ids=recordids,
+                vectors=vectors,
+                payload=[
+                    {
+                        "text": text,
+                        "metadata": meta if metadata else None
+                    }
+                    for text, meta in zip(texts, metadata or [None]*len(texts))
+                ],
+                batch_size=batch_size,  # Native batching engine
+                parallel=2              # Safe for local embedded workloads
+            )
+        except Exception as e:
+            self.logger.error(f"Failed to upload collection: {e}")
+            return False
 
-        for start_idx in range(0, total_records, batch_size):
-            end_idx = min(start_idx + batch_size, total_records)
-            batch_texts = texts[start_idx:end_idx]
-            batch_vectors = vectors[start_idx:end_idx]
-            batch_metadata = metadata[start_idx:end_idx]
-            batch_recordids = recordids[start_idx:end_idx]
 
-            batch_records = [
-                models.Record(
-                    id=batch_recordids[i],
-                    vector=batch_vectors[i],
-                    payload={
-                        "text": batch_texts[i],
-                        "metadata": batch_metadata[i]
-                        if batch_metadata and i < len(batch_metadata)
-                        else None,
-                    },
-                )
-                for i in range(start_idx, end_idx)
-            ]
-            try:
-                _ = self.client.upload_records(
-                    collection_name=collection_name, records=batch_records
-                )
-            except Exception as e:
-                self.logger.error(
-                    f"Error inserting batch starting at index {start_idx}: {e}"
-                )
-                return False
+        # for start_idx in range(0, total_records, batch_size):
+        #     end_idx = min(start_idx + batch_size, total_records)
+        #     batch_texts = texts[start_idx:end_idx]
+        #     batch_vectors = vectors[start_idx:end_idx]
+        #     batch_metadata = metadata[start_idx:end_idx]
+        #     batch_recordids = recordids[start_idx:end_idx]
+
+        #     batch_records = [
+        #         models.Record(
+        #             id=batch_recordids[i],
+        #             vector=batch_vectors[i],
+        #             payload={
+        #                 "text": batch_texts[i],
+        #                 "metadata": batch_metadata[i]
+        #                 if batch_metadata and i < len(batch_metadata)
+        #                 else None,
+        #             },
+        #         )
+        #         for i in range(start_idx, end_idx)
+        #     ]
+        #     try:
+        #         _ = self.client.upload_records(
+        #             collection_name=collection_name, records=batch_records
+        #         )
+        #     except Exception as e:
+        #         self.logger.error(
+        #             f"Error inserting batch starting at index {start_idx}: {e}"
+        #         )
+        #         return False
         return True
 
     def query_by_vector(
@@ -170,16 +190,19 @@ class QdrantDBProvider(VectorDBInterface):
             return []
 
         try:
-            results = self.client.search(
+            results = self.client.query_points(
                 collection_name=collection_name,
-                query_vector=vector,
+                query=vector,
                 limit=limit,
+                with_payload=True,
             )
-            if not (results and len(results)):
+            if not results or not getattr(results, "points", None):
                 return []
             return [
-                RetrievedDocument(text=res.payload.get("text", ""), score=res.score)
-                for res in results
+                RetrievedDocument(
+                    text=(res.payload or {}).get("text", ""), score=res.score
+                )
+                for res in results.points
             ]
         except Exception as e:
             self.logger.error(f"Error querying by vector: {e}")
