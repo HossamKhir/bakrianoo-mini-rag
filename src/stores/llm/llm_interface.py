@@ -21,7 +21,7 @@ class LLMInterface(ABC):
         pass
 
     @abstractmethod
-    def embed_text(self, text: str, document_type: str | None = None):
+    def embed_text(self, text: list[str] | str, document_type: str | None = None):
         pass
 
     @abstractmethod

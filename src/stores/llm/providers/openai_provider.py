@@ -80,7 +80,7 @@ class OpenAIProvider(LLMInterface):
     def process_text(self, text: str) -> str:
         return text[: self.default_in_max_chars].strip()
 
-    def embed_text(self, text: str, document_type: str | None = None):
+    def embed_text(self, text: list[str] | str, document_type: str | None = None):
         if not self.client:
             self.logger.error("OpenAI client is not initialised.")
             return None
@@ -88,6 +88,9 @@ class OpenAIProvider(LLMInterface):
         if not self.embedding_modelid:
             self.logger.error("Embedding model ID is not set.")
             return None
+
+        if isinstance(text, str):
+            text = [text]
 
         response = self.client.embeddings.create(
             model=self.embedding_modelid, input=text
@@ -102,7 +105,8 @@ class OpenAIProvider(LLMInterface):
             self.logger.error("Invalid response from OpenAI embeddings API.")
             return None
 
-        return response.data[0].embedding
+        # return response.data[0].embedding
+        return [datum.embedding for datum in response.data]
 
     def construct_prompt(self, prompt: str, role: str) -> dict:
         return {

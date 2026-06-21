@@ -65,7 +65,7 @@ class CohereProvider(LLMInterface):
             return ""
         return response.text
 
-    def embed_text(self, text: str, document_type: str | None = None):
+    def embed_text(self, text: list[str] | str, document_type: str | None = None):
         if not self.client:
             self.logger.error("Cohere client is not initialised.")
             return None
@@ -73,13 +73,16 @@ class CohereProvider(LLMInterface):
             self.logger.error("Embedding model ID is not set.")
             return None
 
+        if isinstance(text, str):
+            text = [text]
+
         input_type = CohereEnum.DOCUMENT.value
         if document_type == CohereEnum.QUERY.value:
             input_type = CohereEnum.QUERY.value
 
         response = self.client.embed(
             model=self.embedding_modelid,
-            texts=[self.process_text(text)],
+            texts=[self.process_text(i_text) for i_text in text],
             input_type=input_type,
             embedding_types=["float"],
         )
@@ -87,7 +90,8 @@ class CohereProvider(LLMInterface):
             self.logger.error("Invalid response from Cohere embeddings API.")
             return None
 
-        return response.embeddings.float[0]
+        # return response.embeddings.float[0]
+        return response.embeddings.float
 
     def construct_prompt(self, prompt: str, role: str) -> dict:
         return {

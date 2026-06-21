@@ -24,18 +24,18 @@ class NLPController(BaseController):
         self.template_parser = template_parser
 
     def create_collection_name(self, projectid: str) -> str:
-        return f"collection_{projectid}".strip().lower()
+        return f"collection_{self.client_vectordb.default_vector_size}_{projectid}".strip().lower()
 
-    def reset_vectordb_collection(self, project: Project):
+    async def reset_vectordb_collection(self, project: Project):
         collection_name = self.create_collection_name(str(project.projectid))
-        self.client_vectordb.drop_collection(collection_name)
+        await self.client_vectordb.drop_collection(collection_name)
 
-    def get_vectordb_collection_info(self, project: Project):
+    async def get_vectordb_collection_info(self, project: Project):
         collection_name = self.create_collection_name(str(project.projectid))
-        info = self.client_vectordb.collection_info(collection_name)
+        info = await self.client_vectordb.collection_info(collection_name)
         return json.loads(json.dumps(info, default=lambda x: x.__dict__))
 
-    def index_into_vectordb(
+    async def index_into_vectordb(
         self,
         project: Project,
         chunks: list[DataChunk],
@@ -48,21 +48,24 @@ class NLPController(BaseController):
         texts, metadata = list(
             zip(*[(chunk.chunk_text, chunk.chunk_metadata) for chunk in chunks])
         )
-        vectors = [
-            self.client_embedding.embed_text(
-                text=text, document_type=DocumentTypeEnum.DOCUMENT.value
-            )
-            for text in texts
-        ]
+        # vectors = [
+        #     self.client_embedding.embed_text(
+        #         text=text, document_type=DocumentTypeEnum.DOCUMENT.value
+        #     )
+        #     for text in texts
+        # ]
+        vectors = self.client_embedding.embed_text(
+            texts, document_type=DocumentTypeEnum.DOCUMENT.value
+        )
 
         # upsert collection
-        self.client_vectordb.create_collection(
+        await self.client_vectordb.create_collection(
             collection_name=collection_name,
             embedding_size=self.client_embedding.embedding_size,
             do_reset=do_reset,
         )
         # insert into db
-        self.client_vectordb.insert_many(
+        await self.client_vectordb.insert_many(
             collection_name=collection_name,
             vectors=vectors,
             metadata=metadata,
@@ -71,7 +74,9 @@ class NLPController(BaseController):
         )
         return True
 
-    def search_vectordb_collection(self, project: Project, text: str, limit: int = 10):
+    async def search_vectordb_collection(
+        self, project: Project, text: str, limit: int = 10
+    ):
         collection_name = self.create_collection_name(str(project.projectid))
         query_vector = self.client_embedding.embed_text(
             text=text, document_type=DocumentTypeEnum.QUERY.value
@@ -79,25 +84,27 @@ class NLPController(BaseController):
         if not (query_vector and len(query_vector)):
             return []
 
-        results = self.client_vectordb.query_by_vector(
+        if isinstance(query_vector, list) and len(query_vector):
+            query_vector = query_vector[0]
+
+        results = await self.client_vectordb.query_by_vector(
             collection_name=collection_name,
             vector=query_vector,
             limit=limit,
         )
         if not results:
             return []
-
-        # return json.loads(json.dumps(results, default=lambda x: x.__dict__))
         return results
 
-    def answer_rag_query(
+    async def answer_rag_query(
         self, project: Project, query: str, limit: int = 10
     ) -> tuple[str, str, list[dict]]:
-        retrieved_docs = self.search_vectordb_collection(
+        retrieved_docs = await self.search_vectordb_collection(
             project=project,
             text=query,
             limit=limit,
         )
+        print(retrieved_docs)
         if not (retrieved_docs and len(retrieved_docs)):
             return "", "", []
 

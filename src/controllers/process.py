@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 
 from langchain_community.document_loaders import PyMuPDFLoader, TextLoader
+from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from controllers.base import BaseController
@@ -63,7 +64,34 @@ class ProcessController(BaseController):
             chunks = text_splitter.create_documents(
                 file_content_text, metadatas=file_content_meta
             )
+            # chunks = self.create_documents_lite(
+            #     file_content_text, file_content_meta, chunk_size
+            # )
             return chunks
         except Exception as e:
             logger.error(f"Error processing file {fileid}: {repr(e)}")
             return None
+
+    def create_documents_lite(
+        self,
+        texts: list[str],
+        metadatas: list[dict],
+        chunk_size: int,
+        separator: str = "\n",
+    ) -> list[Document]:
+        full_text = " ".join(texts)
+        lines = [
+            doc.strip() for doc in full_text.split(separator) if len(doc.strip()) > 1
+        ]
+        chunks = []
+        current_chunk = ""
+        for line in lines:
+            current_chunk += line + separator
+            if len(current_chunk) >= chunk_size:
+                chunks.append(Document(page_content=current_chunk.strip(), metadata={}))
+                current_chunk = ""
+
+        if len(current_chunk) >= 0:
+            chunks.append(Document(page_content=current_chunk.strip(), metadata={}))
+
+        return chunks

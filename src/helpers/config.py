@@ -2,8 +2,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",  # <-- This will now be successfully picked up and honoured
+    )
+
     APP_NAME: str
     APP_VERSION: str
+    DEBUG: bool = False
     FILE_ALLOWED_TYPES: list[str]
     FILE_MAX_SIZE_MB: int
     FILE_DEFAULT_CHUNK_SIZE: int
@@ -22,9 +30,11 @@ class Settings(BaseSettings):
     GENERATION_DEFAULT_MAX_TOKENS: int = None
     GENERATION_DEFAULT_TEMPERATURE: float = None
 
+    VECTOR_DB_BACKEND_LITERAL: list[str] = None
     VECTOR_DB_BACKEND: str = None
     VECTOR_DB_PATH: str = None
     VECTOR_DB_DISTANCE_METRIC: str = None
+    VECTOR_DB_PGVEC_INDEX_THRESHOLD: int = None
 
     PRIMARY_LANGUAGE: str = "en"
     DEFAULT_LANGUAGE: str = "en"
@@ -34,14 +44,6 @@ class Settings(BaseSettings):
     POSTGRES_ROOT_DB: str = None
     POSTGRES_HOST: str = None
     POSTGRES_PORT: int = None
-
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = True
-        model_config = SettingsConfigDict(
-            extra="ignore",
-        )
 
 
 def get_settings() -> Settings:

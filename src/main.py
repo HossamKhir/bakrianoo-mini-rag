@@ -32,6 +32,7 @@ async def lifespan(app: FastAPI):
     settings: Settings = get_settings()
     # app.mongodb_client = AsyncIOMotorClient(settings.MONGODB_URI)
     # app.database = app.mongodb_client[settings.MONGODB_DATABASE]
+    app.settings = settings
 
     postgres_uri = f"postgresql+asyncpg://{settings.POSTGRES_USER}:{settings.POSTGRES_PASSWORD}@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_ROOT_DB}"
     app.db_engine = create_async_engine(postgres_uri)
@@ -40,7 +41,9 @@ async def lifespan(app: FastAPI):
     )
 
     llm_provider_factory = LLMProviderFactory(settings)
-    vectordb_provider_factory = VectorDBProviderFactory(settings)
+    vectordb_provider_factory = VectorDBProviderFactory(
+        settings, db_client=app.database
+    )
 
     app.generation_client = llm_provider_factory.create(
         provider=settings.GENERATION_BACKEND
@@ -55,7 +58,7 @@ async def lifespan(app: FastAPI):
         language=settings.PRIMARY_LANGUAGE, default_language=settings.DEFAULT_LANGUAGE
     )
 
-    app.vectordb_client.connect()
+    await app.vectordb_client.connect()
     app.generation_client.set_generation_model(settings.GENERATION_MODEL_ID)
     app.embedding_client.set_embedding_model(
         settings.EMBEDDING_MODEL_ID, settings.EMBEDDING_MODEL_SIZE
@@ -64,8 +67,8 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         # app.mongodb_client.close()
-        app.vectordb_client.disconnect()
-        app.db_engine.dispose()
+        await app.vectordb_client.disconnect()
+        await app.db_engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)

@@ -3,6 +3,7 @@ from enum import Enum
 
 class VectorDBEnum(Enum):
     QDRANT = "QDRANT"
+    PGVECTOR = "PGVECTOR"
 
 
 class DistanceMetricEnum(Enum):
@@ -10,26 +11,20 @@ class DistanceMetricEnum(Enum):
     DOT = "dot"
 
 
-class LLMEnum(Enum):
-    OPENAI = "OPENAI"
-    COHERE = "COHERE"
+class PgVectorTableSchemaEnum(Enum):
+    ID = "id"
+    TEXT = "text"
+    VECTOR = "vector"
+    CHUNK_ID = "chunk_id"
+    METADATA = "metadata"
+    _PREFIX = "pgvector"
 
 
-class OpenAIEnum(Enum):
-    SYSTEM = "system"
-    USER = "user"
-    ASSISTANT = "assistant"
+class PgVectorDistanceMethodEnum(Enum):
+    COSINE = "vector_cosine_ops"
+    DOT = "vector_l2_ops"
 
 
-class CohereEnum(Enum):
-    SYSTEM = "SYSTEM"
-    USER = "USER"
-    ASSISTANT = "CHATBOT"
-
-    DOCUMENT = "search_document"
-    QUERY = "search_query"
-
-
-class DocumentTypeEnum(Enum):
-    DOCUMENT = "document"
-    QUERY = "query"
+class PgVectorIndexTypeEnum(Enum):
+    HNSW = "hnsw"
+    IVFLAT = "ivflat"

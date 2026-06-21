@@ -2,9 +2,11 @@ import logging
 
 import aiofiles
 from fastapi import APIRouter, Depends, Request, UploadFile, status
+from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
 
 from controllers import DataController, ProcessController, ProjectController
+from controllers.nlp import NLPController
 from helpers.config import Settings, get_settings
 from models import AssetTypeEnum, ResponseSignal
 from models.asset_model import AssetModel
@@ -98,6 +100,13 @@ async def process_endpoint(
     project = await project_model.get_or_create_project(projectid=projectid)
     process_controller = ProcessController(projectid=projectid)
 
+    nlp_controller = NLPController(
+        client_vectordb=request.app.vectordb_client,
+        client_generation=request.app.generation_client,
+        client_embedding=request.app.embedding_client,
+        template_parser=request.app.template_parser,
+    )
+
     project_file_ids = {}
     if process_request.file_id:
         asset_record = await asset_model.get_asset_by_name(
@@ -129,6 +138,8 @@ async def process_endpoint(
         )
 
     if do_reset:
+        collection_name = nlp_controller.create_collection_name(project.projectid)
+        await request.app.vectordb_client.drop_collection(collection_name)
         await chunk_model.delete_chunks_by_projectid(projectid=int(project.projectid))
 
     no_records, no_files = 0, 0

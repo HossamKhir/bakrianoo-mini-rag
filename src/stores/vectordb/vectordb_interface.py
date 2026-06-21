@@ -5,37 +5,37 @@ from models.db_schemas import RetrievedDocument
 
 class VectorDBInterface(ABC):
     @abstractmethod
-    def connect(self):
+    async def connect(self):
         pass
 
     @abstractmethod
-    def disconnect(self):
+    async def disconnect(self):
         pass
 
     @abstractmethod
-    def collection_exists(self, collection_name: str) -> bool:
+    async def collection_exists(self, collection_name: str) -> bool:
         pass
 
     @abstractmethod
-    def list_all_collections(self) -> list:
+    async def list_all_collections(self) -> list:
         pass
 
     @abstractmethod
-    def collection_info(self, collection_name: str) -> dict:
+    async def collection_info(self, collection_name: str) -> dict:
         pass
 
     @abstractmethod
-    def drop_collection(self, collection_name: str):
+    async def drop_collection(self, collection_name: str):
         pass
 
     @abstractmethod
-    def create_collection(
+    async def create_collection(
         self, collection_name: str, embedding_size: int, do_reset: bool = False
     ):
         pass
 
     @abstractmethod
-    def insert_one(
+    async def insert_one(
         self,
         collection_name: str,
         text: str,
@@ -46,7 +46,7 @@ class VectorDBInterface(ABC):
         pass
 
     @abstractmethod
-    def insert_many(
+    async def insert_many(
         self,
         collection_name: str,
         texts: list[str],
@@ -58,7 +58,7 @@ class VectorDBInterface(ABC):
         pass
 
     @abstractmethod
-    def query_by_vector(
+    async def query_by_vector(
         self, collection_name: str, vector: list, limit: int = 5
     ) -> list[RetrievedDocument]:
         pass

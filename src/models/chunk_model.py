@@ -131,3 +131,14 @@ class ChunkModel(BaseDataModel):
             result = await session.execute(statement)
             records = result.scalars().all()
         return records
+
+    async def get_total_chunks_count(self, projectid: int) -> int:
+        total_count = 0
+        async with self.db_client() as session:
+            statement = select(func.count(DataChunk.chunkid)).where(
+                DataChunk.chunk_projectid == projectid
+            )
+            result = await session.execute(statement)
+            total_count = result.scalar()
+
+        return total_count
